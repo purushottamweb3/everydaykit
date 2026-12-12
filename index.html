@@ -1,1 +1,386 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EverydayKit — Free Digital Tools</title>
+<style>
+*{box-sizing:border-box}
+:root{
+--bg:#0d1411;
+--card:#17221c;
+--text:#edf5ef;
+--muted:#9aada1;
+--border:#304238;
+--accent:#a3efb5;
+}
+body.light{
+--bg:#f4f8f5;
+--card:#fff;
+--text:#17221c;
+--muted:#52665a;
+--border:#d5e1d8;
+--accent:#207344;
+}
+body{
+margin:0;
+background:var(--bg);
+color:var(--text);
+font-family:system-ui,sans-serif;
+}
+main{max-width:1100px;margin:auto;padding:24px}
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:12px 0;
+}
+.logo{font-size:24px;font-weight:800}
+.logo span{color:var(--accent)}
+.hero{text-align:center;padding:55px 0 35px}
+h1{
+font-size:clamp(38px,7vw,70px);
+letter-spacing:-2px;
+line-height:1.05;
+margin:20px 0;
+}
+p{color:var(--muted);line-height:1.6}
+button,input,textarea,select{
+font:inherit;
+color:var(--text);
+background:var(--card);
+border:1px solid var(--border);
+border-radius:12px;
+padding:13px;
+}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+input,textarea{width:100%}
+textarea{min-height:160px;resize:vertical}
+.search{max-width:650px;margin:20px auto}
+.categories{
+display:flex;
+gap:8px;
+overflow:auto;
+padding:15px 0;
+}
+.categories button{white-space:nowrap}
+.active{border-color:var(--accent);color:var(--accent)}
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:14px;
+}
+.tool{
+text-align:left;
+padding:22px;
+min-height:145px;
+}
+.tool strong{display:block;font-size:18px;margin:10px 0}
+.tool small{color:var(--muted)}
+.icon{font-size:25px}
+.panel{
+background:var(--card);
+border:1px solid var(--border);
+border-radius:20px;
+padding:22px;
+margin:25px 0;
+}
+.primary{
+background:#a3efb5;
+color:#102017;
+font-weight:700;
+border:0;
+}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+label{display:block;margin:12px 0}
+footer{text-align:center;padding:45px 0;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="logo">Everyday<span>Kit.</span></div>
+<button id="theme">Theme</button>
+</header>
+
+<section class="hero">
+<small>FREE • PRIVATE • NO SIGN-UP</small>
+<h1>Small tools.<br>Big time savings.</h1>
+<p>Everything you need for everyday digital tasks, in one place.</p>
+<div class="search">
+<input id="search" placeholder="Search for a tool...">
+</div>
+</section>
+
+<div class="categories" id="categories"></div>
+<p id="count"></p>
+<div class="grid" id="grid"></div>
+
+<section class="panel" id="panel" hidden>
+<button id="close">Close ×</button>
+<h2 id="title"></h2>
+<p id="description"></p>
+<div id="fields"></div>
+<div class="actions">
+<button class="primary" id="run">Run tool</button>
+<button id="copy">Copy result</button>
+</div>
+<pre id="result" aria-live="polite"></pre>
+</section>
+
+<footer>
+EverydayKit — Made for everyday life.<br>
+Your inputs are processed in your browser.
+</footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const tools = [
+{
+name:"Word Counter",
+cat:"Text",icon:"Aa",
+desc:"Count words and characters.",
+run:s => {
+const words=s.trim()?s.trim().split(/\s+/).length:0;
+return words+" words\n"+s.length+" characters";
+}
+},
+{
+name:"Uppercase Converter",
+cat:"Text",icon:"AA",
+desc:"Convert text to uppercase.",
+run:s=>s.toUpperCase()
+},
+{
+name:"Lowercase Converter",
+cat:"Text",icon:"aa",
+desc:"Convert text to lowercase.",
+run:s=>s.toLowerCase()
+},
+{
+name:"Text Cleaner",
+cat:"Text",icon:"✦",
+desc:"Remove unnecessary whitespace.",
+run:s=>s.trim().replace(/\s+/g," ")
+},
+{
+name:"JSON Formatter",
+cat:"Developer",icon:"{ }",
+desc:"Format and validate JSON data.",
+run:s=>JSON.stringify(JSON.parse(s),null,2)
+},
+{
+name:"Base64 Encoder",
+cat:"Developer",icon:"01",
+desc:"Encode text into Base64.",
+run:s=>btoa(Array.from(
+new TextEncoder().encode(s),
+b=>String.fromCharCode(b)).join(""))
+},
+{
+name:"Base64 Decoder",
+cat:"Developer",icon:"10",
+desc:"Decode Base64 into readable text.",
+run:s=>new TextDecoder("utf-8",{fatal:true}).decode(
+Uint8Array.from(atob(s),c=>c.charCodeAt(0)))
+},
+{
+name:"Password Generator",
+cat:"Privacy",icon:"⚿",
+desc:"Generate a secure random password.",
+placeholder:"Enter password length (12–128)",
+initial:"24",
+run:s=>{
+const n=Number(s);
+if(!Number.isInteger(n)||n<12||n>128)
+throw Error("Enter a length from 12 to 128.");
+const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+return Array.from(
+crypto.getRandomValues(new Uint8Array(n)),
+b=>chars[b%64]).join("");
+}
+},
+{
+name:"Percentage Calculator",
+cat:"Calculators",icon:"%",
+desc:"Calculate a percentage of any number.",
+placeholder:"Percentage, amount — example: 15, 200",
+run:s=>{
+const a=s.split(",").map(Number);
+if(a.length!==2||!a.every(Number.isFinite))
+throw Error("Enter two numbers separated by a comma.");
+return String(a[0]*a[1]/100);
+}
+},
+{
+name:"Subscription Calculator",
+cat:"Calculators",icon:"$",
+desc:"Calculate monthly and yearly subscription costs.",
+placeholder:"Monthly costs — example: 9.99, 15, 20",
+run:s=>{
+const a=s.split(",").map(Number);
+if(!a.every(x=>Number.isFinite(x)&&x>=0))
+throw Error("Enter valid positive costs.");
+const total=a.reduce((x,y)=>x+y,0);
+return "Monthly: "+total.toFixed(2)+
+"\nYearly: "+(total*12).toFixed(2);
+}
+},
+{
+name:"Image Resizer",
+cat:"Images",icon:"↔",
+desc:"Resize images while preserving proportions.",
+image:true,resize:true
+},
+{
+name:"Image Converter",
+cat:"Images",icon:"▧",
+desc:"Convert PNG, JPG and WebP images.",
+image:true
+}
+];
+
+let category="All";
+
+function renderCategories(){
+$("categories").replaceChildren();
+["All","Text","Images","Developer","Privacy","Calculators"]
+.forEach(c=>{
+const b=document.createElement("button");
+b.textContent=c;
+if(category===c)b.className="active";
+b.onclick=()=>{
+category=c;
+renderCategories();
+render();
+};
+$("categories").append(b);
+});
+}
+
+function render(){
+$("grid").replaceChildren();
+const query=$("search").value.toLowerCase();
+const filtered=tools.filter(t=>
+(category==="All"||t.cat===category)&&
+(t.name+" "+t.desc+" "+t.cat).toLowerCase().includes(query)
+);
+$("count").textContent=filtered.length+" tools available";
+filtered.forEach(t=>{
+const b=document.createElement("button");
+b.className="tool";
+const icon=document.createElement("div");
+icon.className="icon";
+icon.textContent=t.icon;
+const name=document.createElement("strong");
+name.textContent=t.name;
+const desc=document.createElement("small");
+desc.textContent=t.desc;
+b.append(icon,name,desc);
+b.onclick=()=>openTool(t);
+$("grid").append(b);
+});
+}
+
+function openTool(t){
+$("panel").hidden=false;
+$("title").textContent=t.name;
+$("description").textContent=t.desc;
+$("result").textContent="";
+$("fields").replaceChildren();
+
+if(t.image){
+$("fields").innerHTML=
+'<label>Select image<input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label>'+
+(t.resize?'<label>Maximum width<input id="width" type="number" value="1200" min="1" max="8000"></label>':'')+
+'<label>Output format <select id="format"><option value="image/png">PNG</option><option value="image/jpeg">JPG</option><option value="image/webp">WebP</option></select></label>';
+}else{
+const input=document.createElement("textarea");
+input.id="value";
+input.placeholder=t.placeholder||"Enter your text here...";
+input.value=t.initial||"";
+$("fields").append(input);
+}
+
+$("run").onclick=async()=>{
+$("result").textContent="";
+try{
+if(!t.image){
+$("result").textContent=t.run($("value").value);
+return;
+}
+
+const file=$("file").files[0];
+if(!file)throw Error("Please select an image.");
+
+const img=await createImageBitmap(file);
+try{
+const width=t.resize?
+Math.min(img.width,Number($("width").value)):
+img.width;
+
+if(!Number.isInteger(width)||width<1||width>8000||
+img.width*img.height>40000000)
+throw Error("Invalid width or image too large.");
+
+const canvas=document.createElement("canvas");
+canvas.width=width;
+canvas.height=Math.max(1,Math.round(img.height*width/img.width));
+
+const ctx=canvas.getContext("2d");
+const format=$("format").value;
+if(format==="image/jpeg"){
+ctx.fillStyle="#ffffff";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+ctx.drawImage(img,0,0,canvas.width,canvas.height);
+
+const blob=await new Promise(resolve=>
+canvas.toBlob(resolve,format,0.9));
+
+if(!blob)throw Error("Conversion failed.");
+if(blob.type!==format)throw Error("Format unsupported by this browser.");
+
+const url=URL.createObjectURL(blob);
+const a=document.createElement("a");
+a.href=url;
+a.download="everydaykit."+blob.type.split("/")[1];
+a.textContent="Download image";
+a.style.color="var(--accent)";
+$("result").textContent="Image ready: "+canvas.width+" × "+canvas.height+"\n";
+$("result").append(a);
+a.onclick=()=>setTimeout(()=>URL.revokeObjectURL(url),30000);
+}finally{img.close();}
+}catch(e){
+$("result").textContent=e.message;
+}
+};
+
+$("panel").scrollIntoView({behavior:"smooth"});
+}
+
+$("copy").onclick=async()=>{
+try{
+await navigator.clipboard.writeText($("result").textContent);
+$("copy").textContent="Copied!";
+setTimeout(()=>$("copy").textContent="Copy result",1500);
+}catch(e){
+alert("Please select and copy the result manually.");
+}
+};
+
+$("close").onclick=()=>{$("panel").hidden=true};
+$("theme").onclick=()=>document.body.classList.toggle("light");
+$("search").oninput=render;
+
+renderCategories();
+render();
+</script>
+</body>
+</html>

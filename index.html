@@ -381,6 +381,89 @@ $("search").oninput=render;
 
 renderCategories();
 render();
+  tools.push({
+  name:"Image Metadata Inspector",
+  cat:"Privacy",
+  icon:"◎",
+  desc:"Inspect hidden image metadata and supported AI provenance markers.",
+  metadata:true
+});
+
+const originalOpenTool = openTool;
+
+openTool = function(t){
+  if(!t.metadata){
+    return originalOpenTool(t);
+  }
+
+  $("panel").hidden = false;
+  $("title").textContent = t.name;
+  $("description").textContent = t.desc;
+  $("result").textContent = "";
+
+  $("fields").innerHTML = `
+    <label>Select an image
+    <input id="metaFile" type="file"
+    accept="image/png,image/jpeg,image/webp">
+    </label>
+    <p>Your image stays on your device.</p>
+    <img id="metaPreview"
+    style="max-width:100%;max-height:300px;border-radius:12px">
+  `;
+
+  $("metaFile").onchange = function(){
+    const file = this.files[0];
+    if(!file) return;
+    const url = URL.createObjectURL(file);
+    const preview = $("metaPreview");
+    preview.onload = () => URL.revokeObjectURL(url);
+    preview.src = url;
+  };
+
+  $("run").onclick = async function(){
+    try{
+      const file = $("metaFile").files[0];
+      if(!file) throw Error("Select an image first.");
+      if(file.size > 30000000)
+        throw Error("Maximum file size is 30 MB.");
+
+      const bytes = await file.arrayBuffer();
+      const raw = new TextDecoder("latin1").decode(bytes);
+      const markers = [
+        ["EXIF", /Exif/i],
+        ["GPS-related marker", /GPSLatitude|GPSLongitude/i],
+        ["XMP", /xmpmeta|ns.adobe.com\/xap/i],
+        ["C2PA-related marker", /c2pa|contentcredentials/i],
+        ["AI-related text", /trainedAlgorithmicMedia|AI.generated/i]
+      ];
+
+      const img = await createImageBitmap(file);
+      const dimensions = img.width+" × "+img.height;
+      img.close();
+
+      $("result").textContent =
+        "File: "+file.name+"\n"+
+        "Type: "+file.type+"\n"+
+        "Size: "+(file.size/1024).toFixed(2)+" KB\n"+
+        "Dimensions: "+dimensions+"\n\n"+
+        markers.map(([name,pattern]) =>
+          name+": "+(pattern.test(raw)
+          ?"Possible marker found"
+          :"Marker not found")
+        ).join("\n")+
+        "\n\nThis is a basic marker inspection, "+
+        "not a verified AI detection or provenance test. "+
+        "Social media labels may use other signals.";
+
+    }catch(e){
+      $("result").textContent = e.message;
+    }
+  };
+
+  $("panel").scrollIntoView({behavior:"smooth"});
+};
+
+render();
 </script>
 </body>
 </html>
